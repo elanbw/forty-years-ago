@@ -584,12 +584,21 @@ if (!Array.isArray(saved) || !saved.length) {
   const one = read("top") || read("place");
   saved = one ? [one] : [];
 }
-if (!saved.length) saved = [{ lat: 40.015, lon: -105.2705, name: "Boulder, Colorado" }];
+// Ask for location only on the very first visit (nothing saved yet). Show Boulder meanwhile, and keep it if they say no.
+const firstVisit = !saved.length;
+if (firstVisit) saved = [{ lat: 40.015, lon: -105.2705, name: "Boulder, Colorado" }];
+// Has the browser already granted location? If so, refreshing it won't pop up a prompt.
+const locationGranted = (async () => {
+  try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; }
+  catch { return false; }
+})();
 for (const p of saved) {
   const row = createRow();
   load(row, p.lat, p.lon, p.name, p.here);
-  // If they last used their location, look it up again.
-  if (p.here || p.name === "Your location") locate(row, () => {});
+  if (firstVisit) locate(row, () => {});
+  // A row saved from "Use my location" shows its saved spot. Refresh it only when that can't trigger a prompt;
+  // otherwise the location button in the search box asks again.
+  else if (p.here || p.name === "Your location") locationGranted.then(ok => { if (ok) locate(row, () => {}); });
 }
 </script>
 </body>
